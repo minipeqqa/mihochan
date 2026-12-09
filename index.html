@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mihochan — Girls und Panzer Imageboard</title>
+<style>
+:root{color-scheme:light;--bg:#A2EBCA;--ink:#164438;--line:#4a9978;--panel:#d5ffed;--link:#164b86}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Arial,sans-serif}a,button.link{color:var(--link);cursor:pointer}a:hover,button.link:hover{text-decoration:underline}nav{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap}button.link{border:0;background:none;padding:0;font:inherit}header{text-align:center;padding:30px 10px 20px}header h1{font:bold 44px Georgia,serif;letter-spacing:-2px;margin:0}header p{margin:7px 0}main{max-width:1050px;margin:auto;padding:0 16px 32px}section{margin:12px 0;border:1px solid var(--line);background:var(--panel)}h2{font-size:16px;background:#a4f1ce;margin:0;padding:7px 10px;border-bottom:1px solid var(--line)}.inner{padding:12px}.boards{display:flex;flex-wrap:wrap;gap:15px}form{max-width:550px;margin:auto;display:grid;grid-template-columns:100px 1fr;gap:5px}label{padding:6px;background:#a4f1ce;font-weight:bold}input,textarea,button{font:inherit}input,textarea{width:100%;min-width:0;border:1px solid var(--line);padding:6px;background:white;color:#143a2e}textarea{min-height:90px;resize:vertical}button{background:#e6fff4;border:1px solid var(--line);padding:5px 12px;cursor:pointer;color:var(--ink)}button:hover{background:#b5f4d8}.thread{border-bottom:1px solid var(--line);padding:12px 0}.thread:last-child{border:0}.post{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.name{font-weight:bold;color:#176943}.meta{font-size:12px}.reply{margin:8px 0 8px 24px;background:#e6fff4;padding:10px;border-left:3px solid var(--line)}.actions{display:flex;gap:10px;flex-wrap:wrap}.notice{text-align:center;font-size:12px}footer{text-align:center;padding:16px;font-size:12px;border-top:1px solid var(--line)}@media(max-width:500px){form{grid-template-columns:1fr}.reply{margin-left:12px}header h1{font-size:36px}}
+</style>
+</head>
+<body>
+<nav><a href="#home">[Home]</a><a href="#boards">[Boards]</a><a href="#rules">[Rules]</a><span>•</span><span>Local prototype</span></nav>
+<header id="home"><h1>Mihochan</h1><p>The Global Girls und Panzer Imageboard</p><p>Panzer vor!</p></header>
+<main>
+<section id="boards"><h2>Boards</h2><div class="inner boards" id="boardlinks"></div></section>
+<section><h2 id="boardtitle">/gup/ — General Discussion</h2><div class="inner"><form id="postform"><label for="name">Name</label><input id="name" maxlength="40" placeholder="Anonymous"><label for="subject">Subject</label><input id="subject" maxlength="100"><label for="comment">Comment</label><textarea id="comment" required maxlength="4000"></textarea><span></span><button type="submit" id="submit">Post thread</button><span></span><button type="button" id="cancel" hidden>Cancel reply</button></form><p class="notice" id="status" role="status">Prototype only: posts and reports stay in this browser. Public posting and uploads are disabled.</p></div></section>
+<section><h2>Threads</h2><div class="inner" id="threads"></div></section>
+<section id="rules"><h2>Rules</h2><div class="inner">Keep it SFW. No harassment, personal information, sexual content, or unauthorized copyrighted uploads. Be respectful. This is an unofficial fan project.</div></section>
+</main><footer>Mihochan · Unofficial, non-commercial fan project · Local demo</footer>
+<script>
+'use strict';
+const boards={gup:'General Discussion',art:'Fan Art & Manga',tank:'Tanks & History',fic:'Fanfiction',int:'International',meta:'Site Discussion'};
+const $=id=>document.getElementById(id);let board='gup',replyTo=null;
+function load(){try{const value=JSON.parse(localStorage.getItem('mihochan-demo-v1'));if(value&&Array.isArray(value.posts)&&Array.isArray(value.reports)&&Number.isSafeInteger(value.next))return value}catch{}return {next:2,posts:[{id:1,board:'gup',name:'Anonymous',subject:'Welcome to Mihochan!',comment:'A place for Girls und Panzer fans around the world.',date:new Date().toISOString(),parent:null}],reports:[]}}
+let data=load();function save(){try{localStorage.setItem('mihochan-demo-v1',JSON.stringify(data));return true}catch{$('status').textContent='Browser storage unavailable; changes are temporary.';return false}}
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+function action(label,fn){const e=el('button',label,'link');e.type='button';e.addEventListener('click',fn);return e}
+function resetReply(){replyTo=null;$('submit').textContent='Post thread';$('cancel').hidden=true;$('subject').disabled=false}
+for(const [key,label] of Object.entries(boards))$('boardlinks').append(action('/'+key+'/ — '+label,()=>{board=key;resetReply();render()}));
+function renderPost(p){const d=el('div');const meta=el('div',undefined,'meta');meta.append(el('strong',p.subject?p.subject+' — ':''),el('span',p.name,'name'),document.createTextNode(' · '+new Date(p.date).toLocaleString()+' · No.'+p.id));d.append(meta,el('p',p.comment,'post'));const actions=el('div',undefined,'actions');actions.append(action('[Reply]',()=>{replyTo=p.parent||p.id;$('subject').disabled=true;$('submit').textContent='Reply to No.'+replyTo;$('cancel').hidden=false;$('comment').focus()}),action('[Report]',()=>{if(data.reports.some(r=>r.post===p.id)){$('status').textContent='Already reported locally.';return}data.reports.push({post:p.id,date:new Date().toISOString()});if(save())$('status').textContent='Report saved locally only. No moderator has been notified.'}));d.append(actions);return d}
+function render(){$('boardtitle').textContent='/'+board+'/ — '+boards[board];$('threads').replaceChildren();const posts=data.posts.filter(p=>p.board===board&&!p.parent).slice().reverse();if(!posts.length)$('threads').append(el('p','No threads yet. Start one!'));for(const p of posts){const t=el('article',undefined,'thread');t.append(renderPost(p));for(const r of data.posts.filter(r=>r.parent===p.id)){const d=el('div',undefined,'reply');d.append(renderPost(r));t.append(d)}$('threads').append(t)}}
+$('cancel').addEventListener('click',resetReply);$('postform').addEventListener('submit',e=>{e.preventDefault();const comment=$('comment').value.trim();if(!comment)return;data.posts.push({id:data.next++,board,name:$('name').value.trim()||'Anonymous',subject:replyTo?'':$('subject').value.trim(),comment,date:new Date().toISOString(),parent:replyTo});if(save())$('status').textContent='Post saved in this browser only.';$('postform').reset();resetReply();render()});render();
+</script>
+</body></html>
